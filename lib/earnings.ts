@@ -1,5 +1,5 @@
 import { type Db, newId, now } from "./db";
-import { AppError } from "./rules";
+import { AppError, MIN_AFFILIATE_PAYOUT } from "./rules";
 
 export type EarningSource = "request" | "sale" | "affiliate" | "affiliate_reversal";
 
@@ -75,6 +75,9 @@ export interface OwedRow {
 }
 
 const PAYABLE = "e.status = 'owed' AND (e.available_at IS NULL OR e.available_at <= ?)";
+/** Net positive, and either over the commission minimum or including creator fees. */
+const READY = `SUM(e.amount) > 0 AND (SUM(e.amount) >= ${MIN_AFFILIATE_PAYOUT}
+  OR SUM(CASE WHEN e.source IN ('request','sale') THEN 1 ELSE 0 END) > 0)`;
 
 /** Everyone the platform owes money to right now (past the hold, net of reversals). */
 export function listOwed(db: Db, at: Date = new Date()): OwedRow[] {
@@ -82,7 +85,7 @@ export function listOwed(db: Db, at: Date = new Date()): OwedRow[] {
     .prepare(
       `SELECT e.user_id, u.email, u.name, u.payout_info, SUM(e.amount) AS owed
        FROM earnings e JOIN users u ON u.id = e.user_id
-       WHERE ${PAYABLE} GROUP BY e.user_id HAVING SUM(e.amount) > 0 ORDER BY owed DESC`
+       WHERE ${PAYABLE} GROUP BY e.user_id HAVING ${READY} ORDER BY owed DESC`
     )
     .all(at.toISOString())
     .map((r) => ({ ...r }) as unknown as OwedRow);
@@ -92,10 +95,12 @@ export function listOwed(db: Db, at: Date = new Date()): OwedRow[] {
 export function markUserPaid(db: Db, userId: string, at: Date = new Date()): number {
   const iso = at.toISOString();
   const row = db
-    .prepare(`SELECT COALESCE(SUM(e.amount),0) AS net FROM earnings e WHERE e.user_id = ? AND ${PAYABLE}`)
-    .get(userId, iso) as { net: number };
+    .prepare(
+      `SELECT COALESCE(SUM(e.amount),0) AS net, (${READY}) AS ready FROM earnings e WHERE e.user_id = ? AND ${PAYABLE}`
+    )
+    .get(userId, iso) as { net: number; ready: number | null };
   const net = Number(row.net);
-  if (net <= 0) throw new AppError("這個人目前沒有可以撥的款");
+  if (!row.ready) throw new AppError("這個人目前沒有達到撥款門檻的款項");
   db.prepare(`UPDATE earnings AS e SET status='paid', paid_at=? WHERE e.user_id=? AND ${PAYABLE}`).run(
     now(),
     userId,

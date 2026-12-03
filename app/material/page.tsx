@@ -63,6 +63,18 @@ export default async function MaterialPage({ searchParams }: { searchParams: Pro
               </p>
             </section>
           )}
+
+          <section>
+            <h2 className="mb-3 text-xl font-bold">{t.faqTitle}</h2>
+            <div className="grid gap-2">
+              {t.faq.map((f) => (
+                <details key={f.q} className="card py-3">
+                  <summary className="cursor-pointer font-medium">{f.q}</summary>
+                  <p className="mt-2 text-sm text-ink/65">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
         </article>
 
         <aside className="card h-fit space-y-5 p-6 lg:sticky lg:top-24">

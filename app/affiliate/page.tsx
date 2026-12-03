@@ -11,6 +11,7 @@ import ActionForm from "@/components/action-form";
 import PageHead from "@/components/page-head";
 import Price from "@/components/price";
 import LoginButton from "@/components/login-button";
+import CopyButton from "@/components/copy-button";
 import { joinAffiliate } from "@/app/actions/material";
 import { text as t } from "./page.text";
 
@@ -21,13 +22,71 @@ function site(): string {
   return (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/+$/, "");
 }
 
-function Rules() {
+const EARN_STEPS = [1, 10, 50, 100, 500];
+
+function Bullets({ items }: { items: readonly string[] }) {
   return (
-    <ul className="list-disc space-y-2 pl-5 text-sm text-ink/65">
-      {t.rules.map((r) => (
+    <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink/65">
+      {items.map((r) => (
         <li key={r}>{r}</li>
       ))}
     </ul>
+  );
+}
+
+function Pitch() {
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <section className="card space-y-3 p-6">
+        <h2 className="font-bold">{t.doTitle}</h2>
+        <Bullets items={t.doList} />
+      </section>
+      <section className="card space-y-3 p-6">
+        <h2 className="font-bold">{t.earnTitle}</h2>
+        <div className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
+          {EARN_STEPS.map((count) => (
+            <div key={count} className="contents">
+              <span className="text-ink/60">{fill(t.earnRow, { count })}</span>
+              <Price value={count * AFFILIATE_COMMISSION} />
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-ink/45">{t.earnNote}</p>
+      </section>
+      <section className="card space-y-3 p-6">
+        <h2 className="font-bold">{t.giveTitle}</h2>
+        <Bullets items={t.giveList} />
+      </section>
+      <section className="card space-y-3 p-6">
+        <h2 className="font-bold">{t.whoTitle}</h2>
+        <p className="text-sm text-ink/65">{t.who}</p>
+      </section>
+    </div>
+  );
+}
+
+function Rules() {
+  return (
+    <div className="space-y-3">
+      <h2 className="font-bold">{t.rulesTitle}</h2>
+      <Bullets items={t.rules} />
+    </div>
+  );
+}
+
+function Faq() {
+  return (
+    <section>
+      <h2 className="mb-3 text-xl font-bold">{t.faqTitle}</h2>
+      <div className="grid gap-2">
+        {t.faq.map((f) => (
+          <details key={f.q} className="card py-3">
+            <summary className="cursor-pointer font-medium">{f.q}</summary>
+            <p className="mt-2 text-sm text-ink/65">{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -48,7 +107,14 @@ async function Dashboard({ userId, code }: { userId: string; code: string }) {
         <p className="label">{t.linkLabel}</p>
         {/* text-ok referral URL, not wording */}
         <p className="select-all break-all font-mono text-lg font-semibold">{`${site()}/r/${code}`}</p>
-        <p className="text-sm text-ink/50">{fill(t.codeLabel, { code })}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-ink/50">{fill(t.codeLabel, { code })}</p>
+          <span className="flex-1" />
+          <CopyButton value={`${site()}/r/${code}`} />
+          <Link href="/affiliate/kit" className="btn py-1.5 text-sm">
+            {t.kitCta}
+          </Link>
+        </div>
       </section>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
@@ -106,25 +172,31 @@ export default async function AffiliatePage() {
   return (
     <div className="wrap">
       <PageHead eyebrow={t.eyebrow} title={fill(t.title, { n: AFFILIATE_COMMISSION })} lead={t.lead} />
-      <div className="mt-10 max-w-4xl">
-        {!user ? (
-          <div className="card space-y-5 p-6">
-            <Rules />
-            <p className="font-medium">{t.loginTitle}</p>
-            <LoginButton label={t.login} className="btn" />
-          </div>
-        ) : affiliate ? (
+      <div className="mt-10 max-w-4xl space-y-10">
+        {affiliate && user ? (
           <Dashboard userId={user.id} code={affiliate.code} />
         ) : (
-          <ActionForm action={joinAffiliate} className="card space-y-5 p-6">
-            <Rules />
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input type="checkbox" name="agree" required />
-              {t.agree}
-            </label>
-            <button className="btn-accent">{t.apply}</button>
-          </ActionForm>
+          <>
+            <Pitch />
+            {user ? (
+              <ActionForm action={joinAffiliate} className="card space-y-5 p-6">
+                <Rules />
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" name="agree" required />
+                  {t.agree}
+                </label>
+                <button className="btn-accent">{t.apply}</button>
+              </ActionForm>
+            ) : (
+              <div className="card space-y-5 p-6">
+                <Rules />
+                <p className="font-medium">{t.loginTitle}</p>
+                <LoginButton label={t.login} className="btn" />
+              </div>
+            )}
+          </>
         )}
+        <Faq />
       </div>
     </div>
   );

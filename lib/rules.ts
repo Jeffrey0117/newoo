@@ -26,8 +26,13 @@ export class AppError extends Error {}
 export const MATERIAL_PRICE = 99;
 /** Paid to the affiliate whose link brought the buyer. */
 export const AFFILIATE_COMMISSION = 50;
-/** A commission can be paid out this many days after the sale (absorbs refunds). */
-export const COMMISSION_HOLD_DAYS = 7;
+/** A commission can be paid out this many days after the sale (absorbs refunds and chargebacks). */
+export const COMMISSION_HOLD_DAYS = 14;
+/**
+ * Commission-only balances below this roll over to the next weekly payout.
+ * Anyone also owed creator fees is paid as before, whatever the total.
+ */
+export const MIN_AFFILIATE_PAYOUT = 100;
 /** How long a referral link click is remembered. */
 export const REF_COOKIE_DAYS = 30;
 export const REF_COOKIE = "newoo_ref";

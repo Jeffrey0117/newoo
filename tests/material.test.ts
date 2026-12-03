@@ -18,7 +18,7 @@ import {
   saveMaterial,
 } from "@/lib/material";
 import { affiliateTable, materialDashboard } from "@/lib/material-stats";
-import { balances, getEarning, listOwed, markUserPaid } from "@/lib/earnings";
+import { balances, getEarning, listOwed, markUserPaid, recordEarning } from "@/lib/earnings";
 import { orderIdFor, parseOrderId } from "@/lib/payments";
 import { settlePayment } from "@/lib/settle";
 import { AFFILIATE_COMMISSION, AppError, MATERIAL_PRICE } from "@/lib/rules";
@@ -164,20 +164,40 @@ describe("attribution and commission (A7, A8)", () => {
     expect(createMaterialOrder(db, "buyer", "ZZZZZZZZ").affiliate_id).toBeNull();
   });
 
-  it("books 50 on payment, once, held for 7 days before payout", () => {
+  it("books 50 on payment, once, held for 14 days before payout", () => {
     const { code } = applyAffiliate(db, "promoter");
     const o = paidOrder("buyer", code);
     settlePayment(db, orderIdFor.material(o.id), 99); // webhook retried
-    expect(balances(db, "promoter").owed).toBe(50);
-    expect(listOwed(db)).toHaveLength(0);
-    expect(listOwed(db, later(8))).toEqual([expect.objectContaining({ user_id: "promoter", owed: 50 })]);
-    expect(markUserPaid(db, "promoter", later(8))).toBe(50);
-    expect(balances(db, "promoter")).toEqual({ owed: 0, paid: 50 });
+    paidOrder("buyer2", code);
+    expect(balances(db, "promoter").owed).toBe(100);
+    expect(listOwed(db, later(13))).toHaveLength(0);
+    expect(listOwed(db, later(15))).toEqual([expect.objectContaining({ user_id: "promoter", owed: 100 })]);
+    expect(markUserPaid(db, "promoter", later(15))).toBe(100);
+    expect(balances(db, "promoter")).toEqual({ owed: 0, paid: 100 });
   });
 
   it("no commission for an unattributed sale", () => {
     paidOrder("buyer", null);
     expect(balances(db, "promoter").owed).toBe(0);
+  });
+});
+
+describe("payout minimum", () => {
+  beforeEach(publish);
+
+  it("a commission balance under 100 rolls over to the next payout", () => {
+    const { code } = applyAffiliate(db, "promoter");
+    paidOrder("buyer", code);
+    expect(listOwed(db, later(15))).toHaveLength(0);
+    expect(() => markUserPaid(db, "promoter", later(15))).toThrow(AppError);
+    paidOrder("buyer2", code);
+    expect(markUserPaid(db, "promoter", later(30))).toBe(100);
+  });
+
+  it("creator fees still pay out at any amount", () => {
+    recordEarning(db, { userId: "promoter", amount: 69, source: "sale", refId: "pur_x" });
+    expect(listOwed(db)).toEqual([expect.objectContaining({ owed: 69 })]);
+    expect(markUserPaid(db, "promoter")).toBe(69);
   });
 });
 
@@ -187,35 +207,38 @@ describe("refunds reverse commission (A9)", () => {
   it("before payout: the commission is voided", () => {
     const { code } = applyAffiliate(db, "promoter");
     const o = paidOrder("buyer", code);
+    paidOrder("buyer2", code);
     refundOrder(db, o.id);
     expect(getEarning(db, "affiliate", o.id)!.status).toBe("void");
-    expect(listOwed(db, later(8))).toHaveLength(0);
-    expect(() => markUserPaid(db, "promoter", later(8))).toThrow(AppError);
+    expect(balances(db, "promoter").owed).toBe(50);
+    expect(listOwed(db, later(15))).toHaveLength(0);
   });
 
   it("after payout: a -50 entry is deducted from the next payout", () => {
     const { code } = applyAffiliate(db, "promoter");
     const first = paidOrder("buyer", code);
-    markUserPaid(db, "promoter", later(8));
+    paidOrder("buyer2", code);
+    markUserPaid(db, "promoter", later(15));
     refundOrder(db, first.id);
     expect(getEarning(db, "affiliate_reversal", first.id)!.amount).toBe(-50);
-    // Net is -50: nothing to pay.
-    expect(listOwed(db, later(8))).toHaveLength(0);
-    paidOrder("buyer2", code);
-    paidOrder("buyer3", code);
-    expect(listOwed(db, later(16))[0].owed).toBe(50);
-    expect(markUserPaid(db, "promoter", later(16))).toBe(50);
-    expect(balances(db, "promoter")).toEqual({ owed: 0, paid: 100 });
+    expect(listOwed(db, later(15))).toHaveLength(0);
+    for (const b of ["buyer3", "b4", "b5"]) {
+      upsertUser(db, { id: b, email: `${b}@x.tw`, name: b });
+      paidOrder(b, code);
+    }
+    // 150 earned again, minus the 50 taken back.
+    expect(listOwed(db, later(30))[0].owed).toBe(100);
+    expect(markUserPaid(db, "promoter", later(30))).toBe(100);
+    expect(balances(db, "promoter")).toEqual({ owed: 0, paid: 200 });
   });
 
   it("a payout skips commission still on hold", () => {
     const { code } = applyAffiliate(db, "promoter");
     paidOrder("buyer", code);
     paidOrder("buyer2", code);
-    expect(markUserPaid(db, "promoter", later(8))).toBe(100);
     const o = createMaterialOrder(db, "buyer3", code);
-    markOrderPaid(db, o.id, later(5)); // payable from day 12
-    expect(() => markUserPaid(db, "promoter", later(10))).toThrow(AppError);
+    markOrderPaid(db, o.id, later(10)); // payable from day 24
+    expect(markUserPaid(db, "promoter", later(15))).toBe(100);
     expect(balances(db, "promoter").owed).toBe(50);
   });
 });
