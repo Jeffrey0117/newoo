@@ -18,12 +18,16 @@ export interface Checkout {
 export const orderIdFor = {
   request: (id: string) => `NW-R-${id}`,
   purchase: (id: string) => `NW-P-${id}`,
+  material: (id: string) => `NW-M-${id}`,
 };
 
-export function parseOrderId(orderId: string): { kind: "request" | "purchase"; id: string } | null {
-  const m = /^NW-([RP])-([a-z]{3}_[a-f0-9]{16})$/.exec(orderId);
+export type OrderKind = "request" | "purchase" | "material";
+const KINDS: Record<string, OrderKind> = { R: "request", P: "purchase", M: "material" };
+
+export function parseOrderId(orderId: string): { kind: OrderKind; id: string } | null {
+  const m = /^NW-([RPM])-([a-z]{3}_[a-f0-9]{16})$/.exec(orderId);
   if (!m) return null;
-  return { kind: m[1] === "R" ? "request" : "purchase", id: m[2] };
+  return { kind: KINDS[m[1]], id: m[2] };
 }
 
 function driver(): "mock" | "paygate" {

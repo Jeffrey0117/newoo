@@ -10,8 +10,12 @@ import { text as t } from "./site-header.text";
 
 type HeaderUser = { name: string; isAdmin: boolean } | null;
 
+/** Links that lead to the material; hidden while it is not on sale. */
+const MATERIAL_LINKS = new Set(["/material", "/affiliate"]);
+
 /** Sticky header that firms up once you scroll; drawer menu on phones. */
-export default function HeaderShell({ user }: { user: HeaderUser }) {
+export default function HeaderShell({ user, materialLive }: { user: HeaderUser; materialLive: boolean }) {
+  const nav = t.nav.filter((item) => materialLive || !MATERIAL_LINKS.has(item.href));
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -37,7 +41,7 @@ export default function HeaderShell({ user }: { user: HeaderUser }) {
         <Logo />
 
         <nav className="hidden items-center gap-1 md:flex">
-          {t.nav.map((item) => (
+          {nav.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -90,7 +94,7 @@ export default function HeaderShell({ user }: { user: HeaderUser }) {
 
       {open && (
         <div className="wrap flex flex-col gap-1 pb-6 md:hidden">
-          {t.nav.map((item) => (
+          {nav.map((item) => (
             <Link key={item.href} href={item.href} className="rounded-xl px-3 py-3 text-base font-medium hover:bg-ink/5">
               {item.label}
             </Link>

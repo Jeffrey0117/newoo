@@ -21,3 +21,13 @@ export function creatorShare(amount: number): number {
 
 /** A domain error whose message is safe to show to the user. */
 export class AppError extends Error {}
+
+/** The one digital material the platform sells. Server-side only: never read from a form. */
+export const MATERIAL_PRICE = 99;
+/** Paid to the affiliate whose link brought the buyer. */
+export const AFFILIATE_COMMISSION = 50;
+/** A commission can be paid out this many days after the sale (absorbs refunds). */
+export const COMMISSION_HOLD_DAYS = 7;
+/** How long a referral link click is remembered. */
+export const REF_COOKIE_DAYS = 30;
+export const REF_COOKIE = "newoo_ref";

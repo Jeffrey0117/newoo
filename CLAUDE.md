@@ -21,7 +21,10 @@ lib/            純邏輯（大多吃 db 參數，好測）
   earnings.ts   稿費帳、撥款
   settle.ts     開付款單、套用 PayGate 回呼（金額要相符、可重送）
   payments.ts   PayGate client、order id 格式 NW-R-<req> / NW-P-<pur>、簽章驗證
-  rules.ts      價錢與規則常數（最低 99、七成、退回 2 次、7 天自動驗收）
+  rules.ts      價錢與規則常數（最低 99、七成、退回 2 次、7 天自動驗收、教材 99、佣金 50、保留 7 天）
+  material.ts   平台自賣的單一教材：訂單 NW-M-<mor>、開通、退款收回權限＋沖銷佣金
+  affiliates.ts 免費推廣：申請、8 碼推薦碼、點擊、推廣者自己的數字
+  material-stats.ts  /admin 教材儀表板
 app/actions/    Server Actions，回 { error } 或 { login: true }
 components/     action-form 統一處理錯誤與「先登入」
 instrumentation.ts  每小時把 7 天沒驗收的單自動驗收（條款有寫）
@@ -41,7 +44,8 @@ tests/          vitest：npm test
 - 改了規則常數要一併改 `app/terms/page.text.ts` 的條款文字。
 - 需求牆有 15 張範例委託（`lib/samples.text.ts`，`is_sample=1`）：開機自動補、標「範例」、不能接、不進後台。真單夠多後在 `.env.production` 設 `NEWOO_SAMPLES=off` 就從牆上拿掉。
 - 分類與希望交期的代號在 `lib/categories.ts`，顯示文字在 `components/category.text.ts`（發單表單的 `post-form.text.ts` 另有一份）。
-- 規格：`docs/superpowers/specs/2026-12-03-newoo-design.md`
+- 教材售價與佣金只在 `lib/rules.ts`，下單時寫進訂單；表單不帶金額，webhook 金額要等於訂單金額。推薦碼走 `/r/<碼>` 寫的 httpOnly cookie（30 天、最後點擊）。佣金記在 `earnings`（`source=affiliate`，`available_at` 之後才可撥）；退款時沒撥過的作廢、撥過的記一筆負數從下次扣。
+- 規格：`docs/superpowers/specs/2026-12-03-newoo-design.md`、教材與推廣 `docs/superpowers/specs/2026-12-04-material-affiliate.md`
 
 <!-- pagetext-kit -->
 ## 給人看的字放內容檔（pagetext-kit）

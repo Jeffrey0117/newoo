@@ -10,6 +10,7 @@ import ActionForm from "@/components/action-form";
 import StatusBadge from "@/components/status-badge";
 import PageHead from "@/components/page-head";
 import { adminComplete, adminPayout, adminRefund, adminRelease, adminToggleProduct } from "@/app/actions/admin";
+import MaterialSection from "./material-section";
 import { text as t } from "./page.text";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +57,8 @@ export default async function AdminPage() {
           ))}
         </div>
       </section>
+
+      <MaterialSection />
 
       <section>
         <h2 className="mb-1 text-xl font-bold">{t.requestsTitle}</h2>

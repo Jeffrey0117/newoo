@@ -4,6 +4,7 @@ import { createCheckout, orderIdFor, parseOrderId } from "./payments";
 import { getPurchase, getProduct, markPurchasePaid, setPurchaseRef, type Purchase } from "./products";
 import { getRequest, markRequestPaid, setPaymentRef, type InfoRequest } from "./requests";
 import { AppError } from "./rules";
+import { getOrder, markOrderPaid, setOrderRef, type MaterialOrder } from "./material";
 
 function site(): string {
   return (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/+$/, "");
@@ -43,6 +44,22 @@ export async function checkoutPurchase(db: Db, pur: Purchase, email: string): Pr
   return c.checkoutUrl;
 }
 
+export async function checkoutMaterial(db: Db, order: MaterialOrder, email: string): Promise<string> {
+  const c = await createCheckout({
+    orderId: orderIdFor.material(order.id),
+    amount: order.amount,
+    email,
+    description: `newoo 教材 ${order.amount} 元`,
+    returnUrl: `${site()}/material?paid=1`,
+  });
+  setOrderRef(db, order.id, c.ref);
+  if (!c.checkoutUrl) {
+    markOrderPaid(db, order.id);
+    return "/material";
+  }
+  return c.checkoutUrl;
+}
+
 export type SettleResult = "paid" | "ignored" | "amount_mismatch";
 
 /** Apply a PayGate purchase.completed event. Idempotent. */
@@ -60,6 +77,13 @@ export function settlePayment(db: Db, orderId: string, amount: number): SettleRe
       notify(u.email, "需求已刊登", `「${r.title}」已付款並刊登在需求牆，有人接單或交件時會再通知你。`, `/requests/${r.id}`);
     }
     return "paid";
+  }
+  if (parsed.kind === "material") {
+    const order = getOrder(db, parsed.id);
+    if (!order) return "ignored";
+    // The amount was fixed by the server when the order was opened.
+    if (amount !== order.amount) return "amount_mismatch";
+    return markOrderPaid(db, order.id).status === "paid" ? "paid" : "ignored";
   }
   const pur = getPurchase(db, parsed.id);
   if (!pur) return "ignored";

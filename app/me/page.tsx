@@ -8,6 +8,7 @@ import { listByClient, listByWorker } from "@/lib/requests";
 import { listPurchasesByBuyer } from "@/lib/products";
 import { balances } from "@/lib/earnings";
 import { getUser } from "@/lib/users";
+import { getAffiliate } from "@/lib/affiliates";
 import RequestCard from "@/components/request-card";
 import ActionForm from "@/components/action-form";
 import PageHead from "@/components/page-head";
@@ -117,7 +118,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           </Section>
         )}
 
-        {(jobs.length > 0 || money.owed + money.paid > 0) && (
+        {(jobs.length > 0 || money.owed + money.paid > 0 || getAffiliate(db, user.id)) && (
           <Section title={t.payoutTitle}>
             <ActionForm action={savePayout} className="card max-w-2xl p-6">
               <p className="mb-3 text-sm text-ink/55">{t.payoutHint}</p>

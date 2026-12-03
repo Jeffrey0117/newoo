@@ -72,6 +72,37 @@ CREATE TABLE IF NOT EXISTS earnings (
   paid_at TEXT,
   UNIQUE(source, ref_id)
 );
+
+CREATE TABLE IF NOT EXISTS material (
+  id TEXT PRIMARY KEY CHECK (id = 'main'),
+  title TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL DEFAULT '',
+  published INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS affiliates (
+  user_id TEXT PRIMARY KEY REFERENCES users(id),
+  code TEXT NOT NULL UNIQUE,
+  clicks INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS material_orders (
+  id TEXT PRIMARY KEY,
+  buyer_id TEXT NOT NULL REFERENCES users(id),
+  amount INTEGER NOT NULL,
+  affiliate_id TEXT REFERENCES users(id),
+  commission INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  payment_ref TEXT,
+  created_at TEXT NOT NULL,
+  paid_at TEXT,
+  refunded_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_material_orders_buyer ON material_orders(buyer_id);
+CREATE INDEX IF NOT EXISTS idx_material_orders_affiliate ON material_orders(affiliate_id);
 `;
 
 export function openDb(file: string): Db {
@@ -90,6 +121,8 @@ const ADDED_COLUMNS: Record<string, Record<string, string>> = {
     due_days: "INTEGER NOT NULL DEFAULT 0",
     is_sample: "INTEGER NOT NULL DEFAULT 0",
   },
+  // When an earning may be paid out; NULL = straight away.
+  earnings: { available_at: "TEXT" },
 };
 
 function migrate(db: DatabaseSync): void {
