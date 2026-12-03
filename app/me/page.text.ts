@@ -1,0 +1,17 @@
+export const text = {
+  title: "我的",
+  loginTitle: "登入後才看得到你的單",
+  mine: "我發的單",
+  mineEmpty: "還沒發過單。",
+  jobs: "我接的單",
+  jobsEmpty: "還沒接過單，去需求牆看看。",
+  bought: "我買的",
+  earnings: "收入",
+  owed: "待撥款 NT${n}",
+  paid: "已撥款 NT${n}",
+  payoutLabel: "收款帳戶",
+  payoutHint: "銀行代碼、帳號、戶名。我們每月整理一次待撥款，直接匯給你。",
+  payoutPlaceholder: "例：812 台新銀行 12345678901234 王小明",
+  save: "儲存",
+  saved: "已儲存",
+} as const;

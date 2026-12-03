@@ -1,0 +1,18 @@
+export const text = {
+  title: "管理",
+  owedTitle: "待撥款",
+  owedEmpty: "目前沒有要撥的款。",
+  payoutMissing: "（還沒填收款帳戶）",
+  markPaid: "已匯款 NT${n}",
+  requestsTitle: "所有需求單",
+  release: "收回",
+  complete: "代驗收",
+  refund: "標記已退款",
+  refundHint: "退款要先到藍新後台退，再按這裡。",
+  productsTitle: "知識商品",
+  hide: "下架",
+  show: "重新上架",
+  hiddenTag: "已下架",
+  price: "NT${n}",
+  sales: "賣出 {n}",
+} as const;
