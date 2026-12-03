@@ -18,7 +18,7 @@
     "jwks-verify-kit": "github:Jeffrey0117/jwks-verify-kit#v0.4.5",
     "lucide-react": "^1.86.0",
     "next": "^16.5.0",
-    "pagetext-kit": "github:Jeffrey0117/pagetext-kit",
+    "pagetext-kit": "github:Jeffrey0117/pagetext-kit#773ad7a",
     "postcss": "^8.5.34",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

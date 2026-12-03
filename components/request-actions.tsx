@@ -1,116 +1,156 @@
+import { Check } from "lucide-react";
 import { fill } from "pagetext-kit";
-import type { InfoRequest } from "@/lib/requests";
-import { MAX_REVISIONS } from "@/lib/rules";
+import type { InfoRequest, RequestStatus } from "@/lib/requests";
+import { MAX_REVISIONS, creatorShare } from "@/lib/rules";
 import ActionForm from "./action-form";
+import Price from "./price";
 import { accept, askRevision, cancelRequest, claim, payRequest, release, submitDelivery } from "@/app/actions/requests";
 import { text as t } from "./request-actions.text";
+
+type Role = { isClient: boolean; isWorker: boolean };
+
+const STEP: Partial<Record<RequestStatus, number>> = { unpaid: 0, open: 1, claimed: 2, delivered: 3, completed: 4 };
 
 function Hidden({ id }: { id: string }) {
   return <input type="hidden" name="id" value={id} />;
 }
 
-/** What the current viewer can do with this request, by status and role. */
-export default function RequestActions({
-  r,
-  isClient,
-  isWorker,
-}: {
-  r: InfoRequest;
-  isClient: boolean;
-  isWorker: boolean;
-  loggedIn: boolean;
-}) {
+function Progress({ status }: { status: RequestStatus }) {
+  const done = STEP[status] ?? 0;
+  return (
+    <ol className="space-y-3">
+      {t.progress.map((label, i) => {
+        const reached = i < done;
+        return (
+          <li key={label} className={`flex items-center gap-3 text-sm ${reached ? "text-ink" : "text-ink/35"}`}>
+            <span
+              className={`grid h-5 w-5 place-items-center rounded-full border ${
+                reached ? "border-ink bg-ink text-white" : "border-line bg-white"
+              }`}
+            >
+              {reached && <Check className="h-3 w-3" />}
+            </span>
+            {label}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function PanelAction({ r, isClient, isWorker }: { r: InfoRequest } & Role) {
+  const note = (s: string) => <p className="text-sm leading-relaxed text-ink/55">{s}</p>;
   switch (r.status) {
     case "unpaid":
       if (!isClient) return null;
       return (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="space-y-3">
           <ActionForm action={payRequest}>
             <Hidden id={r.id} />
-            <button className="btn-accent">{fill(t.pay, { price: r.budget })}</button>
+            <button className="btn-accent w-full">{t.pay}</button>
           </ActionForm>
+          {note(t.payHint)}
           <ActionForm action={cancelRequest}>
             <Hidden id={r.id} />
-            <button className="btn-ghost">{t.cancel}</button>
+            <button className="w-full text-center text-sm text-ink/40 hover:text-ink">{t.cancel}</button>
           </ActionForm>
         </div>
       );
-
     case "open":
-      if (isClient) return <p className="muted">{`${t.ownOpen}${t.waitingClaim}`}</p>;
+      if (isClient) return note(t.waitingClaim);
       return (
-        <ActionForm action={claim}>
-          <Hidden id={r.id} />
-          <button className="btn-accent">{t.claim}</button>
-          <p className="muted mt-2">{t.claimHint}</p>
-        </ActionForm>
+        <div className="space-y-3">
+          <ActionForm action={claim}>
+            <Hidden id={r.id} />
+            <button className="btn-accent w-full">{t.claim}</button>
+          </ActionForm>
+          <p className="text-sm font-semibold text-accent-dark">{fill(t.earn, { n: creatorShare(r.budget) })}</p>
+          {note(t.claimHint)}
+        </div>
       );
-
     case "claimed":
-      if (isWorker) return <DeliverForm r={r} />;
-      return <p className="muted">{isClient ? t.inProgressClient : t.takenOther}</p>;
-
+      if (isWorker)
+        return (
+          <div className="space-y-3">
+            {note(t.inProgressWorker)}
+            <ActionForm action={release}>
+              <Hidden id={r.id} />
+              <button className="btn-ghost w-full">{t.release}</button>
+            </ActionForm>
+          </div>
+        );
+      return note(isClient ? t.inProgressClient : t.takenOther);
     case "delivered":
-      if (isClient) return <ReviewForms r={r} />;
-      return <p className="muted">{isWorker ? t.waitingAccept : t.takenOther}</p>;
-
+      if (isClient)
+        return (
+          <div className="space-y-3">
+            {note(t.reviewHint)}
+            <ActionForm action={accept}>
+              <Hidden id={r.id} />
+              <button className="btn-accent w-full">{t.accept}</button>
+            </ActionForm>
+          </div>
+        );
+      return note(isWorker ? t.waitingAccept : t.takenOther);
     case "completed":
-      return <p className="muted">{t.completed}</p>;
-
+      return note(t.completed);
     case "refunded":
-      return <p className="muted">{t.refunded}</p>;
-
+      return note(t.refunded);
     default:
       return null;
   }
 }
 
-function DeliverForm({ r }: { r: InfoRequest }) {
+/** Side panel: price, progress and the one next step for this viewer. */
+export function RequestPanel({ r, isClient, isWorker }: { r: InfoRequest } & Role) {
   return (
-    <div className="space-y-4">
-      <ActionForm action={submitDelivery} className="card">
+    <aside className="card space-y-6 p-6 lg:sticky lg:top-24">
+      <div>
+        <p className="text-sm text-ink/45">{t.budget}</p>
+        <Price value={r.budget} className="mt-1 block text-4xl" />
+      </div>
+      <Progress status={r.status} />
+      <div className="border-t border-line pt-5">
+        <PanelAction r={r} isClient={isClient} isWorker={isWorker} />
+      </div>
+    </aside>
+  );
+}
+
+/** Main-column work area: delivery form for the worker, revision form for the client. */
+export function RequestWork({ r, isClient, isWorker }: { r: InfoRequest } & Role) {
+  if (r.status === "claimed" && isWorker) {
+    return (
+      <ActionForm action={submitDelivery} className="card p-6">
         <Hidden id={r.id} />
-        <p className="text-lg font-bold">{t.deliverTitle}</p>
-        <p className="muted mb-3 mt-1">{t.deliverHint}</p>
+        <p className="text-xl font-bold">{t.deliverTitle}</p>
+        <p className="mb-4 mt-1 text-sm text-ink/55">{t.deliverHint}</p>
         <textarea
           name="content"
           required
           minLength={30}
-          rows={14}
+          rows={16}
           defaultValue={r.delivery ?? ""}
           placeholder={t.deliverPlaceholder}
-          className="field font-mono text-sm"
+          className="field font-mono text-sm leading-relaxed"
         />
         <button className="btn-accent mt-4">{t.deliver}</button>
       </ActionForm>
-      <ActionForm action={release}>
-        <Hidden id={r.id} />
-        <button className="btn-ghost">{t.release}</button>
-      </ActionForm>
-    </div>
-  );
-}
-
-function ReviewForms({ r }: { r: InfoRequest }) {
+    );
+  }
   const left = MAX_REVISIONS - r.revisions;
-  return (
-    <div className="space-y-6">
-      <ActionForm action={accept}>
+  if (r.status === "delivered" && isClient && left > 0) {
+    return (
+      <ActionForm action={askRevision} className="card p-6">
         <Hidden id={r.id} />
-        <button className="btn-accent">{t.accept}</button>
-        <p className="muted mt-2">{t.acceptHint}</p>
+        <p className="font-semibold">{t.reviseTitle}</p>
+        <textarea name="note" required rows={3} placeholder={t.revisePlaceholder} className="field mt-3 text-sm" />
+        <div className="mt-3 flex items-center gap-3">
+          <button className="btn">{t.revise}</button>
+          <span className="muted">{fill(t.revisionsLeft, { n: left })}</span>
+        </div>
       </ActionForm>
-      {left > 0 && (
-        <ActionForm action={askRevision} className="card">
-          <Hidden id={r.id} />
-          <p className="font-semibold">{t.reviseTitle}</p>
-          <textarea name="note" required rows={3} placeholder={t.revisePlaceholder} className="field mt-3 text-sm" />
-          <div className="mt-3 flex items-center gap-3">
-            <button className="btn">{t.revise}</button>
-            <span className="muted">{fill(t.revisionsLeft, { n: left })}</span>
-          </div>
-        </ActionForm>
-      )}
-    </div>
-  );
+    );
+  }
+  return null;
 }

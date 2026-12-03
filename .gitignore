@@ -8,4 +8,4 @@ data/
 next-env.d.ts
 .pkg-hash
 .deploy-state.json
-.pm2-*.cjs
+.pm2-*

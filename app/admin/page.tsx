@@ -8,6 +8,7 @@ import { listAllProducts } from "@/lib/products";
 import { listOwed } from "@/lib/earnings";
 import ActionForm from "@/components/action-form";
 import StatusBadge from "@/components/status-badge";
+import PageHead from "@/components/page-head";
 import { adminComplete, adminPayout, adminRefund, adminRelease, adminToggleProduct } from "@/app/actions/admin";
 import { text as t } from "./page.text";
 
@@ -36,8 +37,9 @@ export default async function AdminPage() {
   const products = listAllProducts(db);
 
   return (
-    <div className="space-y-12 pt-8">
-      <h1 className="text-3xl font-black">{t.title}</h1>
+    <div className="wrap">
+      <PageHead title={t.title} />
+      <div className="mt-10 space-y-12">
 
       <section>
         <h2 className="mb-3 text-xl font-bold">{t.owedTitle}</h2>
@@ -94,6 +96,7 @@ export default async function AdminPage() {
           ))}
         </div>
       </section>
+      </div>
     </div>
   );
 }

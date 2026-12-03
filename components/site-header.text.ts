@@ -1,6 +1,15 @@
 export const text = {
-  board: "需求牆",
-  shop: "知識商品",
-  me: "我的",
+  nav: [
+    { label: "需求牆", href: "/requests" },
+    { label: "知識商品", href: "/shop" },
+    { label: "怎麼運作", href: "/#how" },
+    { label: "接單賺錢", href: "/#earn" },
+  ],
+  me: "我的委託",
   admin: "管理",
+  login: "登入",
+  logout: "登出",
+  post: "發一張單",
+  menu: "選單",
+  close: "關閉選單",
 } as const;
