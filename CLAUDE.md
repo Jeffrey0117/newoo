@@ -39,6 +39,8 @@ tests/          vitest：npm test
 - 正式環境禁止 `PAYMENT_DRIVER=mock`（程式會拒絕）。
 - 使用者寫的內容一律用 `components/user-text.tsx` 顯示（只把網址變連結，不解析 HTML）。
 - 改了規則常數要一併改 `app/terms/page.text.ts` 的條款文字。
+- 需求牆有 15 張範例委託（`lib/samples.text.ts`，`is_sample=1`）：開機自動補、標「範例」、不能接、不進後台。真單夠多後在 `.env.production` 設 `NEWOO_SAMPLES=off` 就從牆上拿掉。
+- 分類與希望交期的代號在 `lib/categories.ts`，顯示文字在 `components/category.text.ts`（發單表單的 `post-form.text.ts` 另有一份）。
 - 規格：`docs/superpowers/specs/2026-12-03-newoo-design.md`
 
 <!-- pagetext-kit -->

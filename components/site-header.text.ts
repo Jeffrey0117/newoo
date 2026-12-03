@@ -1,6 +1,6 @@
 export const text = {
   nav: [
-    { label: "需求牆", href: "/requests" },
+    { label: "找案子", href: "/requests" },
     { label: "知識商品", href: "/shop" },
     { label: "怎麼運作", href: "/#how" },
     { label: "接單賺錢", href: "/#earn" },

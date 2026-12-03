@@ -48,6 +48,8 @@ export async function postRequest(_: ActionState, f: FormData): Promise<ActionSt
       detail: str(f, "detail"),
       budget: Number(str(f, "budget")),
       allowResale: f.get("allowResale") === "on",
+      category: str(f, "category"),
+      dueDays: Number(str(f, "dueDays") || 0),
     });
     return checkoutRequest(db, r, u.email);
   });

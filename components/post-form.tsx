@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import ActionForm from "./action-form";
 import { postRequest } from "@/app/actions/requests";
+import { CATEGORIES, DUE_OPTIONS, isCategory } from "@/lib/categories";
 import { text as t } from "./post-form.text";
 
 const QUICK_BUDGETS = [99, 199, 299, 499];
-export const PREFILL_EVENT = "newoo:prefill";
-export type Prefill = { title: string; budget?: number };
+const selectCls =
+  "rounded-full border border-line bg-white px-3 py-1.5 text-sm font-medium text-ink/70 outline-none focus:border-ink/40";
 
 /** The home-page composer: one sentence, a budget, send. */
 export default function PostForm() {
@@ -16,6 +17,8 @@ export default function PostForm() {
   const [budget, setBudget] = useState(99);
   const [showDetail, setShowDetail] = useState(false);
   const [resale, setResale] = useState(true);
+  const [category, setCategory] = useState("");
+  const [due, setDue] = useState("3");
 
   function fillTitle(value: string) {
     const el = titleRef.current;
@@ -25,15 +28,18 @@ export default function PostForm() {
     el.setSelectionRange(value.length, value.length);
   }
 
+  // "Post a similar one" links arrive as /?title=…&budget=…&c=…&due=…#post
   useEffect(() => {
-    const onPrefill = (e: Event) => {
-      const d = (e as CustomEvent<Prefill>).detail;
-      fillTitle(d.title);
-      if (d.budget) setBudget(d.budget);
-      document.getElementById("post")?.scrollIntoView({ behavior: "smooth", block: "center" });
-    };
-    window.addEventListener(PREFILL_EVENT, onPrefill);
-    return () => window.removeEventListener(PREFILL_EVENT, onPrefill);
+    const q = new URLSearchParams(window.location.search);
+    const title = q.get("title");
+    if (!title) return;
+    fillTitle(title.slice(0, 120));
+    const b = Number(q.get("budget"));
+    if (Number.isInteger(b) && b >= 99) setBudget(b);
+    const c = q.get("c");
+    if (isCategory(c)) setCategory(c);
+    const d = q.get("due");
+    if (d && (DUE_OPTIONS as readonly number[]).includes(Number(d))) setDue(d);
   }, []);
 
   return (
@@ -100,6 +106,23 @@ export default function PostForm() {
               aria-label={t.custom}
               className="w-24 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold tabular-nums outline-none focus:border-ink/40"
             />
+            <select name="category" required value={category} onChange={(e) => setCategory(e.target.value)} aria-label={t.category} className={selectCls}>
+              <option value="" disabled>
+                {t.category}
+              </option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {t.categories[c]}
+                </option>
+              ))}
+            </select>
+            <select name="dueDays" value={due} onChange={(e) => setDue(e.target.value)} aria-label={t.due} className={selectCls}>
+              {DUE_OPTIONS.map((d) => (
+                <option key={d} value={d}>
+                  {t.dues[d]}
+                </option>
+              ))}
+            </select>
             <label className="ml-1 flex cursor-pointer items-center gap-2 text-sm text-ink/60" title={t.resaleTip}>
               <input type="checkbox" name="allowResale" checked={resale} onChange={(e) => setResale(e.target.checked)} className="peer sr-only" />
               <span className="relative h-5 w-9 rounded-full bg-ink/15 transition peer-checked:bg-accent after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-4" />

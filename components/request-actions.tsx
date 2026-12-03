@@ -1,4 +1,5 @@
-import { Check } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Check } from "lucide-react";
 import { fill } from "pagetext-kit";
 import type { InfoRequest, RequestStatus } from "@/lib/requests";
 import { MAX_REVISIONS, creatorShare } from "@/lib/rules";
@@ -38,8 +39,24 @@ function Progress({ status }: { status: RequestStatus }) {
   );
 }
 
+/** Link that opens the home composer filled in like this request. */
+export function similarHref(r: InfoRequest): string {
+  const qs = new URLSearchParams({ title: r.title, budget: String(r.budget), c: r.category, due: String(r.due_days) });
+  return `/?${qs.toString()}#post`;
+}
+
 function PanelAction({ r, isClient, isWorker }: { r: InfoRequest } & Role) {
   const note = (s: string) => <p className="text-sm leading-relaxed text-ink/55">{s}</p>;
+  if (r.is_sample)
+    return (
+      <div className="space-y-3">
+        {note(t.sampleHint)}
+        <Link href={similarHref(r)} className="btn-accent w-full">
+          {t.postSimilar}
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+    );
   switch (r.status) {
     case "unpaid":
       if (!isClient) return null;
@@ -64,7 +81,6 @@ function PanelAction({ r, isClient, isWorker }: { r: InfoRequest } & Role) {
             <Hidden id={r.id} />
             <button className="btn-accent w-full">{t.claim}</button>
           </ActionForm>
-          <p className="text-sm font-semibold text-accent-dark">{fill(t.earn, { n: creatorShare(r.budget) })}</p>
           {note(t.claimHint)}
         </div>
       );
@@ -108,8 +124,9 @@ export function RequestPanel({ r, isClient, isWorker }: { r: InfoRequest } & Rol
       <div>
         <p className="text-sm text-ink/45">{t.budget}</p>
         <Price value={r.budget} className="mt-1 block text-4xl" />
+        <p className="mt-2 text-sm font-medium text-accent-dark">{fill(t.earn, { n: creatorShare(r.budget) })}</p>
       </div>
-      <Progress status={r.status} />
+      {!r.is_sample && <Progress status={r.status} />}
       <div className="border-t border-line pt-5">
         <PanelAction r={r} isClient={isClient} isWorker={isWorker} />
       </div>

@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
+import { ensureSamples } from "./samples";
 
 export type Db = DatabaseSync;
 
@@ -78,7 +79,26 @@ export function openDb(file: string): Db {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   db.exec(SCHEMA);
+  migrate(db);
   return db;
+}
+
+/** Columns added after launch. ADD COLUMN only, so it is safe to run on every start. */
+const ADDED_COLUMNS: Record<string, Record<string, string>> = {
+  requests: {
+    category: "TEXT NOT NULL DEFAULT 'other'",
+    due_days: "INTEGER NOT NULL DEFAULT 0",
+    is_sample: "INTEGER NOT NULL DEFAULT 0",
+  },
+};
+
+function migrate(db: DatabaseSync): void {
+  for (const [table, cols] of Object.entries(ADDED_COLUMNS)) {
+    const have = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name));
+    for (const [name, def] of Object.entries(cols)) {
+      if (!have.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`);
+    }
+  }
 }
 
 // Next.js compiles route handlers and server actions into separate bundles;
@@ -89,6 +109,7 @@ export function getDb(): Db {
   if (!g.__newooDb) {
     const file = process.env.NEWOO_DB_PATH || path.join(process.cwd(), "data", "newoo.db");
     g.__newooDb = openDb(file);
+    if (process.env.NEWOO_SAMPLES !== "off") ensureSamples(g.__newooDb);
   }
   return g.__newooDb;
 }

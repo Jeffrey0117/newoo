@@ -5,7 +5,7 @@ export const text = {
       title: "委託",
       links: [
         { label: "發一張單", href: "/#post" },
-        { label: "可以委託什麼", href: "/#examples" },
+        { label: "可以委託什麼", href: "/requests" },
         { label: "怎麼運作", href: "/#how" },
       ],
     },

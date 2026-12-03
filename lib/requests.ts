@@ -14,6 +14,7 @@ import {
   TITLE_MAX,
   creatorShare,
 } from "./rules";
+import { type Category, type DueDays, isCategory, isDueDays } from "./categories";
 
 export type RequestStatus =
   | "unpaid" // posted, waiting for payment
@@ -42,6 +43,9 @@ export interface InfoRequest {
   payment_ref: string | null;
   paid_at: string | null;
   product_id: string | null;
+  category: Category;
+  due_days: DueDays;
+  is_sample: number;
   created_at: string;
 }
 
@@ -71,6 +75,8 @@ export interface NewRequest {
   detail?: string;
   budget: number;
   allowResale: boolean;
+  category?: string;
+  dueDays?: number;
 }
 
 export function validateNewRequest(input: NewRequest): NewRequest {
@@ -83,16 +89,20 @@ export function validateNewRequest(input: NewRequest): NewRequest {
   if (!Number.isInteger(budget) || budget < MIN_BUDGET || budget > MAX_BUDGET) {
     throw new AppError(`預算要是 ${MIN_BUDGET} 到 ${MAX_BUDGET} 之間的整數`);
   }
-  return { ...input, title, detail, budget, allowResale: Boolean(input.allowResale) };
+  const category = input.category || "other";
+  if (!isCategory(category)) throw new AppError("請選一個分類");
+  const dueDays = Number(input.dueDays ?? 0);
+  if (!isDueDays(dueDays)) throw new AppError("請選希望的交件時間");
+  return { ...input, title, detail, budget, category, dueDays, allowResale: Boolean(input.allowResale) };
 }
 
 export function createRequest(db: Db, input: NewRequest): InfoRequest {
   const v = validateNewRequest(input);
   const id = newId("req");
   db.prepare(
-    `INSERT INTO requests (id, client_id, title, detail, budget, allow_resale, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, 'unpaid', ?)`
-  ).run(id, v.clientId, v.title, v.detail ?? "", v.budget, v.allowResale ? 1 : 0, now());
+    `INSERT INTO requests (id, client_id, title, detail, budget, allow_resale, category, due_days, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?)`
+  ).run(id, v.clientId, v.title, v.detail ?? "", v.budget, v.allowResale ? 1 : 0, v.category ?? "other", v.dueDays ?? 0, now());
   return mustGet(db, id);
 }
 
@@ -117,6 +127,7 @@ export function cancelUnpaid(db: Db, id: string, clientId: string): InfoRequest 
 export function claimRequest(db: Db, id: string, workerId: string): InfoRequest {
   return tx(db, () => {
     const r = mustGet(db, id);
+    if (r.is_sample) throw new AppError("這是範例委託，不能接單");
     if (r.status !== "open") throw new AppError("這張單已經有人接了");
     if (r.client_id === workerId) throw new AppError("不能接自己發的單");
     const active = db
@@ -200,10 +211,66 @@ export function markRefunded(db: Db, id: string): InfoRequest {
   return setFields(db, id, { status: "refunded" });
 }
 
-export function listOpen(db: Db, limit = 50): InfoRequest[] {
+/** NEWOO_SAMPLES=off takes the sample requests off the wall once real ones are plentiful. */
+const openOnWall = () => (process.env.NEWOO_SAMPLES === "off" ? "status = 'open' AND is_sample = 0" : "status = 'open'");
+
+export interface BoardQuery {
+  q?: string;
+  category?: string;
+  min?: number;
+  max?: number;
+  sort?: "new" | "budget";
+  limit?: number;
+}
+
+/** The request wall: open requests, real ones first, then samples. */
+export function searchOpen(db: Db, query: BoardQuery): InfoRequest[] {
+  const where = [openOnWall()];
+  const args: (string | number)[] = [];
+  const q = String(query.q ?? "").trim().slice(0, 50);
+  if (q) {
+    const like = `%${q.replace(/[!%_]/g, (c) => "!" + c)}%`;
+    where.push("(title LIKE ? ESCAPE '!' OR detail LIKE ? ESCAPE '!')");
+    args.push(like, like);
+  }
+  if (isCategory(query.category)) {
+    where.push("category = ?");
+    args.push(query.category);
+  }
+  if (Number.isFinite(query.min)) {
+    where.push("budget >= ?");
+    args.push(Number(query.min));
+  }
+  if (Number.isFinite(query.max)) {
+    where.push("budget <= ?");
+    args.push(Number(query.max));
+  }
+  const order = query.sort === "budget" ? "budget DESC, created_at DESC" : "created_at DESC";
+  const sql = `SELECT * FROM requests WHERE ${where.join(" AND ")} ORDER BY is_sample ASC, ${order} LIMIT ?`;
   return db
-    .prepare("SELECT * FROM requests WHERE status = 'open' ORDER BY budget DESC, created_at DESC LIMIT ?")
-    .all(limit)
+    .prepare(sql)
+    .all(...args, query.limit ?? 100)
+    .map(row);
+}
+
+export function listOpen(db: Db, limit = 50): InfoRequest[] {
+  return searchOpen(db, { limit });
+}
+
+export function categoryCounts(db: Db): Partial<Record<Category, number>> {
+  const rows = db
+    .prepare(`SELECT category, COUNT(*) AS n FROM requests WHERE ${openOnWall()} GROUP BY category`)
+    .all() as { category: Category; n: number }[];
+  return Object.fromEntries(rows.map((r) => [r.category, Number(r.n)]));
+}
+
+/** Other open requests in the same category, for the bottom of a request page. */
+export function listSimilar(db: Db, r: InfoRequest, limit = 4): InfoRequest[] {
+  return db
+    .prepare(
+      `SELECT * FROM requests WHERE ${openOnWall()} AND category = ? AND id != ? ORDER BY is_sample ASC, created_at DESC LIMIT ?`
+    )
+    .all(r.category, r.id, limit)
     .map(row);
 }
 
@@ -223,7 +290,7 @@ export function listByWorker(db: Db, workerId: string): InfoRequest[] {
 
 export function listAll(db: Db, limit = 200): InfoRequest[] {
   return db
-    .prepare("SELECT * FROM requests WHERE status != 'cancelled' ORDER BY created_at DESC LIMIT ?")
+    .prepare("SELECT * FROM requests WHERE status != 'cancelled' AND is_sample = 0 ORDER BY created_at DESC LIMIT ?")
     .all(limit)
     .map(row);
 }
