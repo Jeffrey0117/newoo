@@ -3,10 +3,18 @@ import { ShieldCheck } from "lucide-react";
 import { fill } from "pagetext-kit";
 import Logo from "./logo";
 import { text as t } from "./site-footer.text";
+import { loadOwnerCardHtml } from "@/lib/owner-card";
 
-export default function SiteFooter() {
+export default async function SiteFooter() {
+  // 站長卡:伺服器端渲染進 HTML(爬蟲看得到),清單來自作品站的 brand.json
+  const ownerCardHtml = await loadOwnerCardHtml();
   return (
     <footer className="mt-24 border-t border-line">
+      {ownerCardHtml && (
+        <div className="newoo-owner-wrap wrap pt-14">
+          <div className="max-w-sm" dangerouslySetInnerHTML={{ __html: ownerCardHtml }} />
+        </div>
+      )}
       <div className="wrap grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div>
           <Logo />
