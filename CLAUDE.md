@@ -45,6 +45,7 @@ tests/          vitest：npm test
 - 需求牆有 15 張範例委託（`lib/samples.text.ts`，`is_sample=1`）：開機自動補、標「範例」、不能接、不進後台。真單夠多後在 `.env.production` 設 `NEWOO_SAMPLES=off` 就從牆上拿掉。
 - 分類與希望交期的代號在 `lib/categories.ts`，顯示文字在 `components/category.text.ts`（發單表單的 `post-form.text.ts` 另有一份）。
 - 教材售價與佣金只在 `lib/rules.ts`，下單時寫進訂單；表單不帶金額，webhook 金額要等於訂單金額。推薦碼走 `/r/<碼>` 寫的 httpOnly cookie（30 天、最後點擊）。佣金記在 `earnings`（`source=affiliate`，`available_at` 之後才可撥；只有佣金的人滿 NT$100 才列入待撥款，有稿費的照舊）；退款時沒撥過的作廢、撥過的記一筆負數從下次扣。
+- 教材的簡介與內容是 Markdown（`components/markdown.tsx`，react-markdown + remark-gfm，原始 HTML 不解析；樣式是 `globals.css` 的 `.md`）。其他使用者寫的字仍用 `UserText`（純文字）。
 - 規格：`docs/superpowers/specs/2026-12-03-newoo-design.md`、教材與推廣 `docs/superpowers/specs/2026-12-04-material-affiliate.md`（營運規則來源：Jeff 的《分銷營運制度 V1.0》，推廣文案在 `app/affiliate/kit/posts.text.ts`）
 
 <!-- pagetext-kit -->

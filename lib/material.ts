@@ -25,7 +25,7 @@ export interface MaterialOrder {
   refunded_at: string | null;
 }
 
-const SUMMARY_MAX = 1000;
+const SUMMARY_MAX = 5000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const asOrder = (r: unknown) => ({ ...(r as object) }) as MaterialOrder;

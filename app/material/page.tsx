@@ -8,7 +8,7 @@ import { getDb } from "@/lib/db";
 import { getMaterial, ownsMaterial } from "@/lib/material";
 import { AFFILIATE_COMMISSION, MATERIAL_PRICE } from "@/lib/rules";
 import ActionForm from "@/components/action-form";
-import UserText from "@/components/user-text";
+import Markdown from "@/components/markdown";
 import Price from "@/components/price";
 import { buyMaterial } from "@/app/actions/material";
 import { text as t } from "./page.text";
@@ -18,7 +18,8 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const m = getMaterial(getDb());
   if (!m.published) return {};
-  return { title: m.title, description: m.summary.slice(0, 160) };
+  const plain = m.summary.replace(/[*_>#`|]/g, "").replace(/\s+/g, " ").trim();
+  return { title: m.title, description: plain.slice(0, 160) };
 }
 
 export default async function MaterialPage({ searchParams }: { searchParams: Promise<{ paid?: string }> }) {
@@ -43,12 +44,12 @@ export default async function MaterialPage({ searchParams }: { searchParams: Pro
             </p>
             <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-4xl">{m.title || t.untitled}</h1>
           </div>
-          {m.summary && <UserText value={m.summary} className="text-[15px] text-ink/70" />}
+          {m.summary && <Markdown value={m.summary} className="text-ink/75" />}
 
           {readable ? (
             <section className="card p-6 sm:p-8">
               <p className="mb-4 border-b border-line pb-4 text-lg font-bold">{t.full}</p>
-              <UserText value={m.content} className="text-[15px]" />
+              <Markdown value={m.content} />
             </section>
           ) : (
             <section className="card p-6 sm:p-8">

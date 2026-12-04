@@ -93,11 +93,11 @@ function Editor() {
         </label>
         <label className="block">
           <span className="label">{t.fSummary}</span>
-          <textarea name="summary" defaultValue={m.summary} rows={3} className="field" />
+          <textarea name="summary" defaultValue={m.summary} rows={8} className="field" />
         </label>
         <label className="block">
           <span className="label">{t.fContent}</span>
-          <textarea name="content" defaultValue={m.content} rows={10} className="field font-mono text-sm" />
+          <textarea name="content" defaultValue={m.content} rows={20} className="field font-mono text-sm" />
         </label>
         <label className="flex items-center gap-2 text-sm font-medium">
           <input type="checkbox" name="published" defaultChecked={m.published === 1} />
