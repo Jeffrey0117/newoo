@@ -1,6 +1,6 @@
 # Newoo
 
-微型資訊委託市場（繁中）。委託人花 NT$99 起發一張「知識單」（找影片時間點、整理案例、蒐集資料、做教材），接單人做完交件，委託人驗收。委託人同意的話，成果自動上架成知識商品，別人也能買。
+微型資訊委託市場（繁中）。委託人花 NT$99 起發一張「知識單」（找影片時間點、整理案例、蒐集資料、做教材），想接的人應徵、委託人挑一位開工（雙方在案子頁對話），做完交件，委託人驗收。委託人同意的話，成果自動上架成知識商品，別人也能買。
 
 **錢怎麼走**：平台是賣方。委託人與買家付錢給 Newoo（PayGate 單次付款 → 藍新 MPG），接單人是替平台製作內容的外部合作者，拿稿費（委託金額 70%、每次轉售 70%），先記在 `earnings` 帳上，管理員匯款後在 /admin 標記已撥。不是代收代付。
 
@@ -17,6 +17,8 @@
 lib/            純邏輯（大多吃 db 參數，好測）
   db.ts         schema + 連線
   requests.ts   需求單狀態機 unpaid→open→claimed→delivered→completed（另有 cancelled、refunded）
+  applications.ts  應徵：pending→picked（委託人挑中＝claimed）/withdrawn/released（放回後不能再應徵）
+  messages.ts   案子對話：一張單×一位接單人一串，claimed/delivered 才能發；Email 通知讀過前只寄一封
   products.ts   成果上架、購買、誰能看完整內容
   earnings.ts   稿費帳、撥款
   settle.ts     開付款單、套用 PayGate 回呼（金額要相符、可重送）

@@ -7,9 +7,10 @@ import { getDb } from "@/lib/db";
 import { notify } from "@/lib/mail";
 import { checkoutRequest } from "@/lib/settle";
 import { LOGIN_REQUIRED, toState, type ActionState } from "@/lib/action-state";
+import { applyTo, pickApplicant, withdraw } from "@/lib/applications";
+import { claimNotice, sendMessage } from "@/lib/messages";
 import {
   cancelUnpaid,
-  claimRequest,
   completeRequest,
   createRequest,
   deliver,
@@ -71,10 +72,31 @@ export async function cancelRequest(_: ActionState, f: FormData): Promise<Action
   });
 }
 
-export async function claim(_: ActionState, f: FormData): Promise<ActionState> {
+export async function apply(_: ActionState, f: FormData): Promise<ActionState> {
   return withUser((u) => {
-    const r = claimRequest(getDb(), str(f, "id"), u.id);
-    notify(emailOf(r.client_id), "有人接單了", `「${r.title}」已經有人在處理，交件時會通知你。`, `/requests/${r.id}`);
+    const db = getDb();
+    const id = str(f, "id");
+    applyTo(db, id, u.id, str(f, "note"));
+    const r = getRequest(db, id)!;
+    notify(emailOf(r.client_id), "有人應徵你的委託", `「${r.title}」有人應徵了，去看看挑一位開工。`, `/requests/${r.id}`);
+    revalidatePath(`/requests/${id}`);
+    return `/requests/${id}`;
+  });
+}
+
+export async function withdrawApplication(_: ActionState, f: FormData): Promise<ActionState> {
+  return withUser((u) => {
+    const id = str(f, "id");
+    withdraw(getDb(), id, u.id);
+    revalidatePath(`/requests/${id}`);
+    return `/requests/${id}`;
+  });
+}
+
+export async function pick(_: ActionState, f: FormData): Promise<ActionState> {
+  return withUser((u) => {
+    const r = pickApplicant(getDb(), str(f, "id"), u.id, str(f, "application"));
+    notify(emailOf(r.worker_id), "你被選中了", `「${r.title}」的委託人選了你，可以開工了。有問題直接在案子頁的對話裡問。`, `/requests/${r.id}`);
     revalidatePath("/requests");
     return `/requests/${r.id}`;
   });
@@ -83,9 +105,31 @@ export async function claim(_: ActionState, f: FormData): Promise<ActionState> {
 export async function release(_: ActionState, f: FormData): Promise<ActionState> {
   return withUser((u) => {
     const r = releaseClaim(getDb(), str(f, "id"), u.id);
+    notify(emailOf(r.client_id), "接單人放回了委託", `「${r.title}」的接單人做不了，已放回需求牆。可以從其他應徵的人裡再挑一位。`, `/requests/${r.id}`);
     revalidatePath(`/requests/${r.id}`);
     return `/requests/${r.id}`;
   });
+}
+
+export type SendResult = { ok: true } | { ok: false; error: string; login?: boolean };
+
+/** Called from the conversation box; the box refreshes itself, so nothing is redirected. */
+export async function postMessage(requestId: string, body: string): Promise<SendResult> {
+  const u = await getCurrentUser();
+  if (!u) return { ok: false, error: "請先登入", login: true };
+  try {
+    const db = getDb();
+    sendMessage(db, requestId, u.id, body);
+    const r = getRequest(db, requestId)!;
+    const to = u.id === r.client_id ? r.worker_id : r.client_id;
+    if (to && claimNotice(db, r.id, to)) {
+      notify(emailOf(to), "你有新訊息", `「${r.title}」有新的對話訊息。`, `/requests/${r.id}#chat`);
+    }
+    return { ok: true };
+  } catch (e) {
+    const s = toState(e);
+    return { ok: false, error: s?.error ?? "系統忙碌，請稍後再試" };
+  }
 }
 
 export async function submitDelivery(_: ActionState, f: FormData): Promise<ActionState> {

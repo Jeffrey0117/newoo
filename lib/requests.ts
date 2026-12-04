@@ -125,19 +125,28 @@ export function cancelUnpaid(db: Db, id: string, clientId: string): InfoRequest 
 }
 
 export function claimRequest(db: Db, id: string, workerId: string): InfoRequest {
-  return tx(db, () => {
-    const r = mustGet(db, id);
-    if (r.is_sample) throw new AppError("這是範例委託，不能接單");
-    if (r.status !== "open") throw new AppError("這張單已經有人接了");
-    if (r.client_id === workerId) throw new AppError("不能接自己發的單");
-    const active = db
-      .prepare("SELECT COUNT(*) AS n FROM requests WHERE worker_id = ? AND status IN ('claimed','delivered')")
-      .get(workerId) as { n: number };
-    if (Number(active.n) >= MAX_ACTIVE_CLAIMS) {
-      throw new AppError(`手上最多同時 ${MAX_ACTIVE_CLAIMS} 張單，先交掉一張再接`);
-    }
-    return setFields(db, id, { status: "claimed", worker_id: workerId, claimed_at: now() });
-  });
+  return tx(db, () => assignWorker(db, id, workerId));
+}
+
+/**
+ * Hands an open request to a worker. Call inside a transaction.
+ * `busy` is the error when the worker already holds the maximum number of jobs.
+ */
+export function assignWorker(
+  db: Db,
+  id: string,
+  workerId: string,
+  busy = `手上最多同時 ${MAX_ACTIVE_CLAIMS} 張單，先交掉一張再接`
+): InfoRequest {
+  const r = mustGet(db, id);
+  if (r.is_sample) throw new AppError("這是範例委託，不能接單");
+  if (r.status !== "open") throw new AppError("這張單已經有人接了");
+  if (r.client_id === workerId) throw new AppError("不能接自己發的單");
+  const active = db
+    .prepare("SELECT COUNT(*) AS n FROM requests WHERE worker_id = ? AND status IN ('claimed','delivered')")
+    .get(workerId) as { n: number };
+  if (Number(active.n) >= MAX_ACTIVE_CLAIMS) throw new AppError(busy);
+  return setFields(db, id, { status: "claimed", worker_id: workerId, claimed_at: now() });
 }
 
 /** The worker gives the job back (or an admin takes it away). */
@@ -145,7 +154,13 @@ export function releaseClaim(db: Db, id: string, actorId: string, isAdmin = fals
   const r = mustGet(db, id);
   if (r.status !== "claimed") throw new AppError("這張單目前不在製作中");
   if (!isAdmin && r.worker_id !== actorId) throw new AppError("這不是你接的單");
-  return setFields(db, id, { status: "open", worker_id: null, claimed_at: null, revision_note: null });
+  return tx(db, () => {
+    db.prepare("UPDATE applications SET status = 'released' WHERE request_id = ? AND worker_id = ? AND status = 'picked'").run(
+      id,
+      r.worker_id
+    );
+    return setFields(db, id, { status: "open", worker_id: null, claimed_at: null, revision_note: null });
+  });
 }
 
 export function deliver(db: Db, id: string, workerId: string, content: string): InfoRequest {

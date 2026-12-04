@@ -9,8 +9,9 @@ import Price from "./price";
 import { timeAgo } from "./time-ago";
 import { text as t } from "./request-card.text";
 
-function Tag({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "good" | "sample" }) {
+function Tag({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "good" | "sample" | "new" }) {
   const cls = {
+    new: "bg-accent text-white",
     plain: "bg-ink/[0.04] text-ink/60",
     good: "bg-emerald-50 text-emerald-700",
     sample: "bg-amber-50 text-amber-700",
@@ -19,7 +20,16 @@ function Tag({ children, tone = "plain" }: { children: React.ReactNode; tone?: "
 }
 
 /** One request as a job-board row. */
-export default function RequestCard({ r, showStatus = false }: { r: InfoRequest; showStatus?: boolean }) {
+export default function RequestCard({
+  r,
+  showStatus = false,
+  unread = 0,
+}: {
+  r: InfoRequest;
+  showStatus?: boolean;
+  /** New messages in this request's conversation for the viewer. */
+  unread?: number;
+}) {
   const sample = Boolean(r.is_sample);
   return (
     <Link
@@ -47,6 +57,7 @@ export default function RequestCard({ r, showStatus = false }: { r: InfoRequest;
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {showStatus && <StatusBadge status={r.status} />}
+          {unread > 0 && <Tag tone="new">{fill(t.unread, { n: unread })}</Tag>}
           {sample && <Tag tone="sample">{t.sample}</Tag>}
           {!sample && r.paid_at && (
             <Tag tone="good">

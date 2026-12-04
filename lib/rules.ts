@@ -5,6 +5,10 @@ export const MAX_BUDGET = 30000;
 export const CREATOR_SHARE = 0.7;
 /** How many jobs one person may hold at once. */
 export const MAX_ACTIVE_CLAIMS = 3;
+/** How many requests one person may be waiting on at once. */
+export const MAX_PENDING_APPLICATIONS = 10;
+export const APPLY_NOTE_MAX = 300;
+export const MESSAGE_MAX = 1000;
 /** How many times a client may send a delivery back. */
 export const MAX_REVISIONS = 2;
 /** A delivery nobody reviews is accepted after this many days (stated in the terms). */

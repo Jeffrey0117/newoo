@@ -9,6 +9,8 @@ import { listPurchasesByBuyer } from "@/lib/products";
 import { balances } from "@/lib/earnings";
 import { getUser } from "@/lib/users";
 import { getAffiliate } from "@/lib/affiliates";
+import { listMyApplications } from "@/lib/applications";
+import { unreadCount } from "@/lib/messages";
 import RequestCard from "@/components/request-card";
 import ActionForm from "@/components/action-form";
 import PageHead from "@/components/page-head";
@@ -59,6 +61,8 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
   const mine = listByClient(db, user.id);
   const jobs = listByWorker(db, user.id);
   const bought = listPurchasesByBuyer(db, user.id);
+  const applying = listMyApplications(db, user.id);
+  const unread = (r: (typeof mine)[number]) => unreadCount(db, r, user.id);
   const money = balances(db, user.id);
   const profile = getUser(db, user.id);
   const stats = [
@@ -87,7 +91,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {mine.map((r) => (
-                <RequestCard key={r.id} r={r} showStatus />
+                <RequestCard key={r.id} r={r} showStatus unread={unread(r)} />
               ))}
             </div>
           )}
@@ -99,11 +103,24 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {jobs.map((r) => (
-                <RequestCard key={r.id} r={r} showStatus />
+                <RequestCard key={r.id} r={r} showStatus unread={unread(r)} />
               ))}
             </div>
           )}
         </Section>
+
+        {applying.length > 0 && (
+          <Section title={t.applying}>
+            <div className="grid gap-3 md:grid-cols-2">
+              {applying.map((a) => (
+                <Link key={a.id} href={`/requests/${a.request_id}`} className="card flex items-center justify-between gap-4 hover:border-ink/20">
+                  <span className="font-medium">{a.title}</span>
+                  <span className="shrink-0 text-sm text-ink/45">{t.applyingTag}</span>
+                </Link>
+              ))}
+            </div>
+          </Section>
+        )}
 
         {bought.length > 0 && (
           <Section title={t.bought}>

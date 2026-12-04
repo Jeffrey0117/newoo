@@ -103,6 +103,38 @@ CREATE TABLE IF NOT EXISTS material_orders (
 );
 CREATE INDEX IF NOT EXISTS idx_material_orders_buyer ON material_orders(buyer_id);
 CREATE INDEX IF NOT EXISTS idx_material_orders_affiliate ON material_orders(affiliate_id);
+
+-- Someone offering to take a request; the client picks one (status pending|picked|withdrawn|released).
+CREATE TABLE IF NOT EXISTS applications (
+  id TEXT PRIMARY KEY,
+  request_id TEXT NOT NULL REFERENCES requests(id),
+  worker_id TEXT NOT NULL REFERENCES users(id),
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE(request_id, worker_id)
+);
+CREATE INDEX IF NOT EXISTS idx_applications_worker ON applications(worker_id, status);
+
+-- The conversation between a client and the worker on one request: one thread per (request, worker).
+CREATE TABLE IF NOT EXISTS messages (
+  id TEXT PRIMARY KEY,
+  request_id TEXT NOT NULL REFERENCES requests(id),
+  worker_id TEXT NOT NULL REFERENCES users(id),
+  sender_id TEXT NOT NULL REFERENCES users(id),
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(request_id, worker_id, created_at);
+
+-- When each person last read a request's conversation, and when we last mailed them about it.
+CREATE TABLE IF NOT EXISTS thread_seen (
+  request_id TEXT NOT NULL REFERENCES requests(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  seen_at TEXT,
+  notified_at TEXT,
+  PRIMARY KEY (request_id, user_id)
+);
 `;
 
 export function openDb(file: string): Db {

@@ -12,7 +12,11 @@ import UserText from "@/components/user-text";
 import RequestCard from "@/components/request-card";
 import CategoryIcon, { categoryLabel, dueLabel } from "@/components/category-icon";
 import { timeAgo } from "@/components/time-ago";
-import { RequestPanel, RequestWork } from "@/components/request-actions";
+import { ApplicantList, RequestPanel, RequestWork } from "@/components/request-actions";
+import ChatThread from "@/components/chat-thread";
+import { applicantCount, listApplicants, myApplication } from "@/lib/applications";
+import { canReadThread, listThread, markSeen, threadOpen } from "@/lib/messages";
+import { toChatMessages } from "@/lib/chat-view";
 import { text as t } from "./page.text";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +56,14 @@ export default async function RequestPage({
   const isOpen = r.status === "open";
   const showStatus = !sample && !isOpen;
   const similar = isOpen ? listSimilar(db, r) : [];
+  const applying = {
+    mine: user && !isClient ? (myApplication(db, r.id, user.id)?.status ?? null) : null,
+    count: isOpen ? applicantCount(db, r.id) : 0,
+  };
+  const applicants = isOpen && (isClient || isAdmin) ? listApplicants(db, r.id) : [];
+  const showChat = Boolean(user) && canReadThread(r, user?.id ?? null, isAdmin);
+  const chat = showChat ? toChatMessages(listThread(db, r), r, user!.id) : [];
+  if (showChat && (isClient || isWorker)) markSeen(db, r.id, user!.id);
 
   return (
     <div className="wrap pt-8">
@@ -150,6 +162,10 @@ export default async function RequestPage({
             </p>
           )}
 
+          {isClient && <ApplicantList r={r} applicants={applicants} />}
+
+          {showChat && <ChatThread requestId={r.id} initial={chat} open={threadOpen(r)} canPost={isClient || isWorker} />}
+
           <RequestWork r={r} isClient={isClient} isWorker={isWorker} />
 
           {similar.length > 0 && (
@@ -165,7 +181,7 @@ export default async function RequestPage({
         </article>
 
         <div>
-          <RequestPanel r={r} isClient={isClient} isWorker={isWorker} />
+          <RequestPanel r={r} isClient={isClient} isWorker={isWorker} applying={applying} />
         </div>
       </div>
     </div>
