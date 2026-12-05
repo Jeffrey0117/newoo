@@ -12,7 +12,7 @@ export default async function SiteFooter() {
     <footer className="mt-24 border-t border-line">
       {ownerCardHtml && (
         <div className="newoo-owner-wrap wrap pt-14">
-          <div className="max-w-sm" dangerouslySetInnerHTML={{ __html: ownerCardHtml }} />
+          <div dangerouslySetInnerHTML={{ __html: ownerCardHtml }} />
         </div>
       )}
       <div className="wrap grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
